@@ -18,6 +18,8 @@ MERGE_ROTATION_DEG = 55.0
 HABITABLE_FRACTION = 0.30
 # Stellaris clamps anything past ~460. Stay inside that circle.
 MAP_RADIUS = 445.0
+# Huge is 1000 stars. A merge chain has to stay at or under that.
+MAX_STARS = 1000
 
 _OWNER_PREFIXES = (
     "continuum_emp_",
@@ -195,6 +197,65 @@ def _place_copy(x, y, cx, cy, ca, sa, shift_x, shift_y):
     return cx + dx * ca - dy * sa + shift_x, cy + dx * sa + dy * ca + shift_y
 
 
+def _is_black_hole(sys):
+    cls = str(sys.get("system_star_class") or sys.get("star_class") or "").lower()
+    return "black_hole" in cls
+
+
+def _has_any_planet(sys):
+    root = sys.get("hierarchy_root") or {}
+    q = list(root.get("children") or [])
+    while q:
+        body = q.pop()
+        if not body:
+            continue
+        pc = str(body.get("planet_class") or body.get("class") or "")
+        if pc and "_star" not in pc and "black_hole" not in pc:
+            return True
+        q.extend(body.get("children") or [])
+    return False
+
+
+def _drop_rank(sys):
+    """Lower rank is dropped first. Living worlds go last."""
+    if not _has_any_planet(sys):
+        return 0
+    if _is_black_hole(sys):
+        return 1
+    if not _has_living_world(sys):
+        return 2
+    return 3
+
+
+def prune_for_pair(galaxy, max_stars=MAX_STARS):
+    """Drop systems so a second copy still fits in a Huge galaxy.
+
+    Empty wrecks go first, then black holes, then lifeless systems farthest
+    from the center. Sealed clusters stay. The number kept on the old side is
+    at most half of the star budget, so the copy can match it.
+    """
+    sealed = [s for s in galaxy if continuum_aged._is_sealed_system(s)]
+    rest = [s for s in galaxy if not continuum_aged._is_sealed_system(s)]
+    room = max(0, (max_stars - len(sealed)) // 2)
+    cx, cy, _r = _centroid(rest or galaxy)
+    ranked = sorted(
+        rest,
+        key=lambda s: (
+            _drop_rank(s),
+            -math.hypot(float(s.get("x") or 0) - cx, float(s.get("y") or 0) - cy),
+        ),
+    )
+    keep = ranked[-room:] if room else []
+    drop = ranked[: len(ranked) - len(keep)]
+    drop_ids = {str(s.get("id")) for s in drop}
+    if not drop_ids:
+        return 0
+    galaxy[:] = [s for s in galaxy if str(s.get("id")) not in drop_ids]
+    for s in galaxy:
+        s["hyperlanes"] = [h for h in (s.get("hyperlanes") or []) if str(h) not in drop_ids]
+    return len(drop_ids)
+
+
 def _add_passing(galaxy, rng):
     """A second copy of the real galaxy, rotated and slid most of the way on top."""
     old_living = sum(1 for s in galaxy if _has_living_world(s))
@@ -341,6 +402,7 @@ def build(aged_galaxy, aged_nebulas=None):
         galaxy, orig, cx, cy, rmax
     )
     continuum_aged.apply_adj(galaxy, adj)
+    dropped = prune_for_pair(galaxy)
     seed = MERGED_YEARS + len(galaxy)
     for s in galaxy:
         try:
@@ -353,6 +415,8 @@ def build(aged_galaxy, aged_nebulas=None):
     fit_inside_radius(galaxy, nebulas, MAP_RADIUS)
     return galaxy, nebulas, {
         "old": len(aged_galaxy),
+        "dropped": dropped,
+        "kept": len(galaxy) - len(made),
         "added": len(made),
         "habitable": len(hab_ids),
         "old_living": old_living,

@@ -2682,7 +2682,8 @@ def main():
             merged_galaxy, merged_flags, merged_stats["spawn_ids"]
         )
         print(
-            f"Continuum Merged: old={merged_stats['old']} intruder={merged_stats['added']} "
+            f"Continuum Merged: old={merged_stats['old']} dropped={merged_stats['dropped']} "
+            f"kept={merged_stats['kept']} intruder={merged_stats['added']} "
             f"passing_habitables={merged_stats['habitable']} old_living={merged_stats['old_living']} "
             f"stitches={merged_stats['stitches']} dead_owners={stripped_systems}/{stripped_planets}"
         )
