@@ -798,13 +798,19 @@ def write_mod_descriptor_files(mod_dir, user_dir):
             f'path="{mod_path}"\nremote_file_id="3554276594"\n'
         ))
 
+def _loc_value(value):
+    """One YAML line. Real newlines become the two-character \\n sequence."""
+    text = str(value).replace('\r\n', '\n').replace('\r', '\n')
+    text = text.replace('"', '\\"').replace('\n', '\\n')
+    return text
+
+
 def write_localisation_file(output_path, extra_keys=None):
     # Stellaris YAML requires a UTF-8 BOM and a leading space on each key.
     with open(output_path, 'w', encoding='utf-8-sig') as f:
         f.write('l_english:\n continuum:0 "Continuum Present"\n continuum_aged:0 "Continuum Aged"\n continuum_merged:0 "Continuum Merged"\n')
         for key, value in (extra_keys or {}).items():
-            safe = str(value).replace('"', r'\"')
-            f.write(f' {key}:0 "{safe}"\n')
+            f.write(f' {_loc_value(key)}:0 "{_loc_value(value)}"\n')
 
 def write_map_file(systems_list, nebulas_list, wormhole_pairs, output_path, loc_data, spawn_ids=None, player_system_id=None, spawn_weights=None, scenario_name="continuum", init_prefix="continuum_system_init", galaxy_star_flags=None):
     if not systems_list: return
@@ -1233,6 +1239,18 @@ def write_initializer_file(systems_list, parsed_megastructures, start_system_id,
                     if fl in ("continuum_galaxy", "continuum_present", "continuum_aged", "continuum_merged") and fl not in wrote_global_flags:
                         f.write(f'\t\tset_global_flag = {fl}\n')
                         wrote_global_flags.add(fl)
+                    if fl in ("continuum_galaxy", "continuum_present", "continuum_aged", "continuum_merged") and "origin_guard" not in wrote_global_flags:
+                        # Common Ground and Hegemon spawn partner empires. A static map has no room, so origin.55 errors.
+                        f.write('\t\tevery_playable_country = {\n')
+                        f.write('\t\t\tlimit = {\n')
+                        f.write('\t\t\t\tOR = {\n')
+                        f.write('\t\t\t\t\thas_origin = origin_common_ground\n')
+                        f.write('\t\t\t\t\thas_origin = origin_hegemon\n')
+                        f.write('\t\t\t\t}\n')
+                        f.write('\t\t\t}\n')
+                        f.write('\t\t\tset_origin = origin_default\n')
+                        f.write('\t\t}\n')
+                        wrote_global_flags.add("origin_guard")
                 if has_belts:
                     for belt in system.get('asteroid_belts_data'):
                         belt_type = belt.get('type', 'rocky_asteroid_belt')
