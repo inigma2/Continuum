@@ -1998,26 +1998,16 @@ def _starbase_blocks(prefix, idx, owner, emp=None):
         if fallen and size == "starbase_citadel":
             design = None
         if str(size).startswith("starbase_deep_space_citadel"):
-            if not fallen:
-                continue
-            citadel_design = design or "NAME_FE_XENOPHOBE_Citadel_3"
+            # The citadel megastructure creates its own starbase. A prior outpost
+            # or an FE ship design makes that spawn fail and the game deletes the citadel.
             parts.append(f"""			every_system = {{
 				limit = {{
 					has_star_flag = {prefix}_{idx}_{short}
 					exists = event_target:{owner}
+					NOT = {{ exists = starbase }}
 				}}
 				event_target:{owner} = {{
 					give_technology = {{ tech = tech_deep_space_citadel message = no }}
-					create_ship_design = {{ design = "{citadel_design}" }}
-					add_ship_design = last_created_design
-					add_global_ship_design = "{citadel_design}"
-				}}
-				if = {{
-					limit = {{ NOT = {{ exists = starbase }} }}
-					create_starbase = {{
-						size = starbase_outpost
-						owner = event_target:{owner}
-					}}
 				}}
 				random_system_planet = {{
 					limit = {{ is_star = yes }}
@@ -2027,6 +2017,7 @@ def _starbase_blocks(prefix, idx, owner, emp=None):
 					type = deep_space_citadel_0
 					owner = event_target:{owner}
 					planet = event_target:continuum_dsc_star
+					graphical_culture = event_target:{owner}
 				}}
 			}}""")
             continue
