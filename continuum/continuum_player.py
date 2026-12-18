@@ -136,6 +136,7 @@ def _flag_file(val, fallback):
 def _set_shared_loc(loc_entries):
     loc_entries["continuum_intro_title"] = "Continuum Present"
     loc_entries["continuum_intro_title_aged"] = "Continuum Aged"
+    loc_entries["continuum_intro_title_merged"] = "Continuum Merged"
     loc_entries["continuum_intro_ok"] = "Begin"
     loc_entries["continuum_intro_present"] = _welcome(
         "Only a few years have passed since the archives were last updated. The old empires still hold their space. "
@@ -167,6 +168,10 @@ def _set_shared_loc(loc_entries):
         "You have many questions, and the answers are waiting somewhere out there, among the stars."
     )
     loc_entries["continuum_intro_aged_copy"] = loc_entries["continuum_intro_aged"]
+    loc_entries["continuum_intro_merged"] = _welcome(
+        "A million years have passed. A younger galaxy has drifted into the old one. "
+        "You were born in that younger sky. The older stars still hold whoever survived."
+    )
 
 
 def _copy_cases(restored, loc_entries):
@@ -289,6 +294,7 @@ country_event = {{
 		OR = {{
 			galaxy_size = continuum
 			galaxy_size = continuum_aged
+			galaxy_size = continuum_merged
 			has_global_flag = continuum_galaxy
 		}}
 	}}
@@ -378,6 +384,7 @@ country_event = {{
 	show_sound = event_default
 	trigger = {{
 		is_ai = no
+		NOT = {{ has_global_flag = continuum_merged }}
 		OR = {{
 			galaxy_size = continuum_aged
 			has_global_flag = continuum_aged
@@ -389,6 +396,34 @@ country_event = {{
 		}}
 		else = {{
 			set_global_flag = continuum_intro_done
+		}}
+	}}
+	option = {{
+		name = continuum_intro_ok
+	}}
+}}
+
+country_event = {{
+	id = continuum_intro.3
+	is_triggered_only = yes
+	title = continuum_intro_title_merged
+	desc = continuum_intro_merged
+	picture = GFX_evt_throne_room
+	show_sound = event_default
+	trigger = {{
+		is_ai = no
+		OR = {{
+			galaxy_size = continuum_merged
+			has_global_flag = continuum_merged
+		}}
+	}}
+	immediate = {{
+		if = {{
+			limit = {{ has_global_flag = continuum_intro_done }}
+		}}
+		else = {{
+			set_global_flag = continuum_intro_done
+			set_global_flag = continuum_merged
 		}}
 	}}
 	option = {{

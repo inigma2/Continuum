@@ -19,8 +19,8 @@ if sys.platform == "win32":
     import winreg
 
 # --- CONFIGURATION ---
-SUPPORTED_STELLARIS_VERSION = "4.5"
-MOD_VERSION = "0.8.9"
+SUPPORTED_STELLARIS_VERSION = "4.6"
+MOD_VERSION = "0.9.0"
 VANILLA_GALAXY_SHAPES = (
     "elliptical",
     "spiral_2",
@@ -770,7 +770,7 @@ def parse_stellaris_save(path):
 # --- FILE WRITING FUNCTIONS ---
 
 def write_mod_descriptor_files(mod_dir, user_dir):
-    """Stellaris rejects supported_version values like v4.* — it wants v4.5.*."""
+    """Stellaris rejects supported_version values like v4.* — it wants v4.6.*."""
     descriptor_body = (
         f'version="{MOD_VERSION}"\n'
         'tags={\n'
@@ -801,7 +801,7 @@ def write_mod_descriptor_files(mod_dir, user_dir):
 def write_localisation_file(output_path, extra_keys=None):
     # Stellaris YAML requires a UTF-8 BOM and a leading space on each key.
     with open(output_path, 'w', encoding='utf-8-sig') as f:
-        f.write('l_english:\n continuum:0 "Continuum Present"\n continuum_aged:0 "Continuum Aged"\n')
+        f.write('l_english:\n continuum:0 "Continuum Present"\n continuum_aged:0 "Continuum Aged"\n continuum_merged:0 "Continuum Merged"\n')
         for key, value in (extra_keys or {}).items():
             safe = str(value).replace('"', r'\"')
             f.write(f' {key}:0 "{safe}"\n')
@@ -1230,7 +1230,7 @@ def write_initializer_file(systems_list, parsed_megastructures, start_system_id,
                         f.write('\t\tsave_global_event_target_as = lcluster1\n')
                     if fl == 'formless_system':
                         f.write('\t\tsave_global_event_target_as = formless_system\n')
-                    if fl in ("continuum_galaxy", "continuum_present", "continuum_aged") and fl not in wrote_global_flags:
+                    if fl in ("continuum_galaxy", "continuum_present", "continuum_aged", "continuum_merged") and fl not in wrote_global_flags:
                         f.write(f'\t\tset_global_flag = {fl}\n')
                         wrote_global_flags.add(fl)
                 if has_belts:
@@ -1348,7 +1348,7 @@ def write_on_actions_file(output_path, has_wormholes, has_planet_megas, has_shro
         content += "\t\tcontinuum_empire.13 # traditions\n"
     content += "\t}\n}\n"
     if has_empires:
-        content += "\non_game_start_country = {\n\tevents = {\n\t\tcontinuum_player.1 # Old-prefix restored twin if player copies a Pre empire\n\t\tcontinuum_intro.1 # Continuum Present briefing\n\t\tcontinuum_intro.2 # Continuum Aged briefing\n\t}\n}\n"
+        content += "\non_game_start_country = {\n\tevents = {\n\t\tcontinuum_player.1 # Old-prefix restored twin if player copies a Pre empire\n\t\tcontinuum_intro.1 # Continuum Present briefing\n\t\tcontinuum_intro.2 # Continuum Aged briefing\n\t\tcontinuum_intro.3 # Continuum Merged briefing\n\t}\n}\n"
 
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(content)
@@ -2484,7 +2484,7 @@ def main():
         clean_save_version = ".".join(re.findall(r'(\d+)', save_version_str)[0:2])
         if float(clean_save_version) < float(SUPPORTED_STELLARIS_VERSION):
             print(f"\n--- WARNING: This save is for Stellaris {save_version_str}, but this parser is for {SUPPORTED_STELLARIS_VERSION}.0+. ---")
-            print("4.5 Cygnus cannot load 4.4 saves in-game. Parsing a 4.4 file still works; prefer a 4.5 save.")
+            print("The game cannot load an older save in-game. Parsing still works. Re-save in the current version before a real game.")
             if not argv_start:
                 if input("Continue anyway? (y/n): ").lower() != 'y':
                     print("Parsing cancelled."); input("Press Enter to exit."); return
@@ -2609,6 +2609,7 @@ def main():
             print("Detected open L-Gate network. Continuum will activate L-gates after galaxy gen.")
 
         import continuum_aged
+        import continuum_merged
         aged_galaxy, aged_nebulas, lane_stats = continuum_aged.age_galaxy(
             galaxy_data, parsed_nebulas, existing_wormholes=wormhole_pairs
         )
@@ -2650,6 +2651,35 @@ def main():
         aged_spawn_ids = empire_plan.get("aged_spawn_ids") or empire_plan.get("spawn_ids")
         write_map_file(aged_galaxy, aged_nebulas, aged_wormholes, output_aged_map_file, localization, spawn_ids=aged_spawn_ids, spawn_weights=aged_spawn, scenario_name="continuum_aged", init_prefix="continuum_aged_init", galaxy_star_flags=["continuum_galaxy", "continuum_aged"])
         write_initializer_file(aged_galaxy, parsed_megastructures, start_system_id, output_aged_init_file, all_mega_definitions, shroud_data, deposit_keys, modifier_keys, spawn_ids=aged_spawn_ids, extra_star_flags=aged_flags, devastation_system=empire_plan.get("devastation_system"), extra_planet_flags=aged_planet_flags, init_prefix="continuum_aged_init")
+        merged_galaxy, merged_nebulas, merged_stats = continuum_merged.build(aged_galaxy, aged_nebulas)
+        merged_flags = {k: list(v) for k, v in aged_flags.items()}
+        merged_planet_flags = {k: list(v) for k, v in aged_planet_flags.items()}
+        stripped_systems, stripped_planets = continuum_merged.strip_dead_owners(
+            merged_galaxy, merged_flags, merged_planet_flags
+        )
+        merged_spawn = continuum_merged.stamp_flags(
+            merged_galaxy, merged_flags, merged_stats["spawn_ids"]
+        )
+        print(
+            f"Continuum Merged: old={merged_stats['old']} passing={merged_stats['added']} "
+            f"passing_habitables={merged_stats['habitable']} old_living={merged_stats['old_living']} "
+            f"stitches={merged_stats['stitches']} dead_owners={stripped_systems}/{stripped_planets}"
+        )
+        output_merged_map_file = os.path.join(output_map_dir, "continuum_merged.txt")
+        output_merged_init_file = os.path.join(output_init_dir, "continuum_merged_initializers.txt")
+        write_map_file(
+            merged_galaxy, merged_nebulas, [], output_merged_map_file, localization,
+            spawn_ids=set(merged_spawn), spawn_weights=merged_spawn,
+            scenario_name="continuum_merged", init_prefix="continuum_merged_init",
+            galaxy_star_flags=["continuum_galaxy", "continuum_aged", "continuum_merged"],
+        )
+        write_initializer_file(
+            merged_galaxy, parsed_megastructures, None, output_merged_init_file,
+            all_mega_definitions, shroud_data, deposit_keys, modifier_keys,
+            spawn_ids=set(merged_spawn), extra_star_flags=merged_flags,
+            devastation_system=empire_plan.get("devastation_system"),
+            extra_planet_flags=merged_planet_flags, init_prefix="continuum_merged_init",
+        )
         loc_extra = {}
         continuum_graves.write_grave_files(script_dir, loc_extra, graves)
         continuum_ledger.write_ledger_files(script_dir, loc_extra, battles)
@@ -2717,7 +2747,7 @@ def main():
                     if os.path.getsize(os.path.join(path_dir, file)) > 0:
                         print(f"- {os.path.relpath(os.path.join(path_dir, file), script_dir)}")
 
-        print("\nTo load your imported game, select 'Continuum Present' or 'Continuum Aged' as Galaxy Size.")
+        print("\nTo load your imported game, select 'Continuum Present', 'Continuum Aged', or 'Continuum Merged' as Galaxy Size.")
         log("Parser finished successfully.")
     else:
         log("FATAL: Could not parse critical galaxy data.")

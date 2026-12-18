@@ -4,9 +4,15 @@ A Stellaris galaxy converter — one galaxy to rule them all.
 
 Turn a finished (or mid-game) save into a playable **static galaxy** for a new game. The Python parser reads your `.sav` and writes the imported galaxy into the Continuum mod folder.
 
-- **Current:** 0.8.9 for Stellaris **4.5.*** (Cygnus) — **Continuum Present** and **Continuum Aged**
+- **Current:** 0.9.0 for Stellaris **4.6.*** (Corona Borealis) — **Continuum Present**, **Continuum Aged**, and **Continuum Merged**
 - Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3554276594
 - Roadmap: https://steamcommunity.com/workshop/filedetails/discussion/3554276594/596284386694022138/
+
+## 0.9.0
+
+Stellaris **4.6.*** (Corona Borealis). One parse, three Galaxy Sizes. Date stays 2200. You are a new empire.
+
+**Continuum Merged** is the old galaxy about a million years on, with a stronger clockwise shear, plus an empty passing disk. You start on that new disk. Old countries remain where a world is still livable. A black hole, or a system with nothing left to live on, keeps its graves and loses the country.
 
 ## 0.8.9
 
@@ -62,7 +68,7 @@ Copy-match in Present is still **Old {name}**.
 
 ## How to use
 
-1. Install Python 3 and Stellaris 4.5.x (Cygnus). 4.5 cannot load 4.4 saves in-game; re-save in 4.5 first.
+1. Install Python 3 and Stellaris 4.6.x (Corona Borealis). The game cannot load an older save in-game; re-save in 4.6 first.
 2. Open the old save in current Stellaris and save a **local** copy (not cloud).
 3. Enable Continuum. Put this `continuum/` folder in your Stellaris `mod` directory (Workshop subscribers already have it).
 4. From that folder: `python continuum_parser.py`
@@ -70,7 +76,7 @@ Copy-match in Present is still **Old {name}**.
 6. New Game → pick an empire → **Galaxy Size: Continuum Present** or **Continuum Aged** (any galaxy shape).
 7. Turn extra wormholes / gateways / hyperlanes **off** if you want a near-exact import. Console `play 0` then `observe` to inspect before a real run.
 
-`supported_version` is `v4.5.*`. Values like `v4.*` are rejected by Stellaris and can hide the mod.
+`supported_version` is `v4.6.*`. Values like `v4.*` are rejected by Stellaris and can hide the mod.
 
 ## Repo vs play folder
 
