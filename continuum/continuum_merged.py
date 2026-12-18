@@ -1,8 +1,9 @@
-"""Continuum Merged: an older shear of the Aged map plus a generated passing galaxy.
+"""Continuum Merged: the Aged map, plus a second galaxy of the same size.
 
-The passing disk is empty. The player starts there. Old countries stay on
-habitable Aged systems. A black hole or a system with no living world loses
-its country flags. Graves on those worlds stay.
+The intruder is empty. The player starts there. Its disk matches the old
+galaxy's radius and overlaps it, so the map reads as a merger. Old countries
+stay on habitable Aged systems. A black hole or a system with no living world
+loses its country flags. Graves on those worlds stay.
 """
 import math
 import random
@@ -11,12 +12,9 @@ import continuum_aged
 import continuum_empires as ce
 
 MERGED_YEARS = 1000000
-WEDGE_SYSTEMS = 18
-WEDGE_HABITABLE = 12
-# When the old map has fewer living worlds than this, the wedge grows.
-SCORCHED_OLD_HABITABLE = 8
-SCORCHED_SYSTEMS = 24
-SCORCHED_HABITABLE = 18
+# Center-to-center distance, in old-galaxy radii. Equal disks then overlap.
+MERGE_SEPARATION = 1.35
+HABITABLE_FRACTION = 0.30
 
 _OWNER_PREFIXES = (
     "continuum_emp_",
@@ -166,17 +164,38 @@ def _make_system(sid, name, gx, gy, star_class, planets):
     }
 
 
-def _passing_layout(n_systems, n_hab, rng):
-    """Unit disk. Radius 0.28 to 1, so a later scale keeps the cloud compact."""
+def intruder_count(galaxy):
+    """One new star for each old star that is not in a sealed cluster."""
+    n = sum(1 for s in galaxy if not continuum_aged._is_sealed_system(s))
+    return max(n, 1)
+
+
+def habitable_count(n_systems):
+    return max(1, int(round(n_systems * HABITABLE_FRACTION)))
+
+
+def _star_name(i, used):
+    onsets = ("k", "v", "s", "t", "p", "d", "h", "l", "r", "m", "n", "f", "b", "g", "z", "c")
+    vowels = "aeiou"
+    codas = ("l", "n", "r", "s", "m", "th", "sh")
+    first = onsets[i % 16] + vowels[(i // 16) % 5] + codas[(i // 80) % 7]
+    second = onsets[(i // 3) % 16] + vowels[(i // 11) % 5]
+    name = (first + second).capitalize()
+    if name in used:
+        name = f"{name} {i + 1}"
+    used.add(name)
+    return name
+
+
+def _disk_points(n_systems, radius):
+    """Uniform disk. Radius matches the old galaxy."""
     golden = math.pi * (3.0 - math.sqrt(5.0))
-    out = []
+    pts = []
     for i in range(n_systems):
-        frac = (i + 0.5) / max(n_systems, 1)
-        radius = 0.28 + 0.72 * math.sqrt(frac)
+        rad = radius * math.sqrt((i + 0.5) / n_systems)
         ang = i * golden
-        out.append((radius * math.cos(ang), radius * math.sin(ang), i < n_hab))
-    rng.shuffle(out)
-    return out
+        pts.append((rad * math.cos(ang), rad * math.sin(ang)))
+    return pts
 
 
 def _clear_of_old(gx, gy, old, min_dist):
@@ -192,26 +211,25 @@ def _clear_of_old(gx, gy, old, min_dist):
 
 def _add_passing(galaxy, rng):
     old_living = sum(1 for s in galaxy if _has_living_world(s))
-    if old_living < SCORCHED_OLD_HABITABLE:
-        n_systems, n_hab = SCORCHED_SYSTEMS, SCORCHED_HABITABLE
-    else:
-        n_systems, n_hab = WEDGE_SYSTEMS, WEDGE_HABITABLE
-    n_hab = min(n_hab, n_systems)
+    n_systems = intruder_count(galaxy)
+    n_hab = min(habitable_count(n_systems), n_systems)
     cx, cy, rmax = _centroid(galaxy)
-    # A small cloud sitting on the rim, not a line of stars out in the void.
-    disk_r = max(70.0, min(rmax * 0.32, 130.0))
-    ox = cx + rmax * 0.92
+    disk_r = max(rmax, 40.0)
+    ox = cx + disk_r * MERGE_SEPARATION
     oy = cy
     old = list(galaxy)
     sid = _next_ids(galaxy)
     made = []
     hab_ids = []
-    layout = _passing_layout(n_systems, n_hab, rng)
-    for i, (lx, ly, hab) in enumerate(layout):
-        name = _STAR_NAMES[i % len(_STAR_NAMES)]
-        if i >= len(_STAR_NAMES):
-            name = f"{name} {i // len(_STAR_NAMES) + 2}"
+    used_names = set()
+    # Scatter the colony worlds through the disk instead of packing them in the core.
+    hab_slots = set(rng.sample(range(n_systems), n_hab))
+    points = _disk_points(n_systems, disk_r)
+    spacing = disk_r * math.sqrt(math.pi / n_systems)
+    for i, (lx, ly) in enumerate(points):
+        name = _star_name(i, used_names)
         star = _STAR_CLASSES[i % len(_STAR_CLASSES)]
+        hab = i in hab_slots
         if hab:
             pclass = _HABITABLE[i % len(_HABITABLE)]
             planets = [(f"{name} Prime", pclass, 16, 80.0, 12.0)]
@@ -220,7 +238,7 @@ def _add_passing(galaxy, rng):
             planets = [(f"{name} I", pclass, 12, 70.0, -20.0)]
             if i % 2 == 0:
                 planets.append((f"{name} II", "pc_gas_giant", 22, 140.0, 40.0))
-        gx, gy = _clear_of_old(ox + lx * disk_r, oy + ly * disk_r, old, min_dist=16.0)
+        gx, gy = _clear_of_old(ox + lx, oy + ly, old, min_dist=max(12.0, spacing * 0.45))
         sys = _make_system(sid, name, gx, gy, star, planets)
         galaxy.append(sys)
         made.append(sys)
@@ -253,45 +271,85 @@ def _link_passing(galaxy, made):
         added += 1
         return True
 
+    xs = [pos[sid][0] for sid in new_ids]
+    ys = [pos[sid][1] for sid in new_ids]
+    ncx = sum(xs) / len(xs)
+    ncy = sum(ys) / len(ys)
+    disk_r = max(math.hypot(pos[sid][0] - ncx, pos[sid][1] - ncy) for sid in new_ids) or 1.0
+    spacing = disk_r * math.sqrt(math.pi / len(new_ids))
+    max_new = spacing * 2.8
+    max_bridge = spacing * 3.2
+
     for sid in new_ids:
-        nearest = continuum_aged._k_nearest(sid, new_ids, pos, k=4)
+        nearest = continuum_aged._k_nearest(sid, new_ids, pos, k=5)
         linked = 0
         for oid in nearest:
             if linked >= 3:
                 break
+            if math.hypot(pos[sid][0] - pos[oid][0], pos[sid][1] - pos[oid][1]) > max_new:
+                continue
             if try_link(sid, oid):
                 linked += 1
 
     cx, cy, _r = _centroid([s for s in galaxy if str(s.get("id")) not in new_set])
-    old_ids = [sid for sid in by_id if sid not in new_set]
-
-    def stitch_closest(limit, allow_cross):
-        count = 0
-        ranked_new = sorted(new_ids, key=lambda sid: math.hypot(pos[sid][0] - cx, pos[sid][1] - cy))
-        for sid in ranked_new:
-            if count >= limit:
-                break
-            if any(oid not in new_set for oid in adj[sid]):
-                count += 1
+    old_ids = [sid for sid in by_id if sid not in new_set and not continuum_aged._is_sealed_system(by_id[sid])]
+    for sid in new_ids:
+        nearest_old = continuum_aged._k_nearest(sid, old_ids, pos, k=3)
+        for oid in nearest_old:
+            dist = math.hypot(pos[sid][0] - pos[oid][0], pos[sid][1] - pos[oid][1])
+            if dist > max_bridge:
                 continue
-            nearest_old = continuum_aged._k_nearest(sid, old_ids, pos, k=6)
-            for oid in nearest_old:
-                if continuum_aged._is_sealed_system(by_id[oid]):
-                    continue
-                if try_link(sid, oid, allow_cross=allow_cross):
-                    count += 1
-                    break
-        return count
-
-    stitches = stitch_closest(3, allow_cross=False)
-    continuum_aged.planarize(adj, pos)
-    stitches = sum(
-        1 for sid in new_ids if any(oid not in new_set for oid in adj[sid])
-    )
-    if stitches < 2:
-        stitches = stitch_closest(2, allow_cross=True)
+            if try_link(sid, oid):
+                break
+    _planarize_new(adj, pos, new_set)
+    stitches = sum(1 for sid in new_ids if any(oid not in new_set for oid in adj[sid]))
+    if stitches < 2 and old_ids:
+        ranked = sorted(
+            ((math.hypot(pos[a][0] - pos[b][0], pos[a][1] - pos[b][1]), a, b)
+             for a in new_ids for b in old_ids),
+        )
+        forced = 0
+        for _dist, a, b in ranked:
+            if forced >= 2:
+                break
+            if try_link(a, b, allow_cross=True):
+                forced += 1
+        stitches = sum(1 for sid in new_ids if any(oid not in new_set for oid in adj[sid]))
     continuum_aged.apply_adj(galaxy, adj)
     return added, stitches
+
+
+def _planarize_new(adj, pos, new_set):
+    """Drop crossing lanes that touch the intruder. Leave old-only lanes alone."""
+    for _round in range(16):
+        edges = [
+            (a, b) for a, b in continuum_aged._edge_list(adj)
+            if a in new_set or b in new_set
+        ]
+        drop = set()
+        for i, (a, b) in enumerate(edges):
+            if (a, b) in drop:
+                continue
+            pa, pb = pos[a], pos[b]
+            la = math.hypot(pa[0] - pb[0], pa[1] - pb[1])
+            for c, d in edges[i + 1:]:
+                if (c, d) in drop:
+                    continue
+                if not continuum_aged._segments_cross(pa, pb, pos[c], pos[d]):
+                    continue
+                lb = math.hypot(pos[c][0] - pos[d][0], pos[c][1] - pos[d][1])
+                longer = (a, b) if la >= lb else (c, d)
+                shorter = (c, d) if longer == (a, b) else (a, b)
+                # An old lane wins over a new one.
+                if longer[0] not in new_set and longer[1] not in new_set:
+                    drop.add(shorter)
+                else:
+                    drop.add(longer)
+                break
+        if not drop:
+            break
+        for a, b in drop:
+            continuum_aged._del_edge(adj, a, b)
 
 
 def build(aged_galaxy, aged_nebulas=None):
