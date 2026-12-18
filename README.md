@@ -12,7 +12,7 @@ Turn a finished (or mid-game) save into a playable **static galaxy** for a new g
 
 Stellaris **4.6.*** (Corona Borealis). One parse, three Galaxy Sizes. Date stays 2200. You are a new empire.
 
-**Continuum Merged** is the old galaxy about a million years on, with a stronger clockwise shear, plus a second galaxy of the same size collided into it. You start in the new galaxy. Old countries remain where a world is still livable. A black hole, or a system with nothing left to live on, keeps its graves and loses the country.
+**Continuum Merged** is the old galaxy about a million years on, with a stronger clockwise shear, plus a second copy of that galaxy rotated and slid about two thirds of the way on top of it. You start in the new galaxy. Old countries remain where a world is still livable. A black hole, or a system with nothing left to live on, keeps its graves and loses the country.
 
 ## 0.8.9
 
