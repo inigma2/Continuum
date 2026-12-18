@@ -1615,6 +1615,76 @@ def hyperlane_map(galaxy_data):
     return lanes
 
 
+DEVOLVED_TRAIT = "trait_presapient_forcefully_devolved"
+_DEVOLVED_POP = re.compile(
+    r'species=(\d+)\s*\n\s*category="[^"]+"\s*\n\s*\}\s*\n\s*planet=(\d+)'
+)
+
+
+def inject_devolved_primitives(data, countries, species, p2s, colony_to_planet):
+    """A devolving beam leaves a non-sapient species. They become their own pre-FTL people."""
+    wanted = {
+        sid for sid, sp in (species or {}).items()
+        if DEVOLVED_TRAIT in (sp.get("traits") or [])
+    }
+    if not wanted or not data:
+        return 0
+    planets = {}
+    for match in _DEVOLVED_POP.finditer(data):
+        sp_id, planet = match.group(1), match.group(2)
+        if sp_id in wanted:
+            planets.setdefault(planet, sp_id)
+    if not planets:
+        return 0
+    colony_of = {}
+    for cid, pid in (colony_to_planet or {}).items():
+        colony_of.setdefault(str(pid), str(cid))
+    made = 0
+    for planet, sp_id in planets.items():
+        colony = colony_of.get(str(planet), str(planet))
+        sid = _system_of_colony(colony, colony_to_planet, p2s) or p2s.get(str(planet))
+        if not sid:
+            continue
+        for c in countries:
+            owned = [str(t) for t in (c.get("owned_planets") or [])]
+            if colony not in owned and str(planet) not in owned:
+                continue
+            c["owned_planets"] = [t for t in owned if t not in (colony, str(planet))]
+            if str(c.get("capital")) in (colony, str(planet)):
+                c["capital"] = c["owned_planets"][0] if c["owned_planets"] else None
+        sp = species.get(sp_id) or {}
+        traits = [
+            t for t in (sp.get("traits") or [])
+            if t != DEVOLVED_TRAIT and "presapient" not in t
+        ]
+        countries.append({
+            "id": f"devolved_{planet}",
+            "type": "primitive",
+            "name": sp.get("name") or "Devolved",
+            "capital": colony,
+            "owned_planets": [colony],
+            "founder_species": sp_id,
+            "ethics": ["ethic_pacifist", "ethic_xenophobe"],
+            "civics": ["civic_secret_of_fire", "civic_the_wheel"],
+            "authority": "auth_oligarchic",
+            "graphical_culture": "preindustrial_01",
+            "origin": "origin_default_pre_ftl",
+            "pre_ftl_age": "stone_age",
+            "system_id": str(sid),
+            "devolved": True,
+            "trait_override": traits,
+            "flag_icon_cat": "pre_ftl",
+            "flag_icon": "preftl_stone_age.dds",
+            "flag_bg_cat": "backgrounds",
+            "flag_bg": "00_solid.dds",
+            "flag_colors": ["brown", "green", "null", "null"],
+        })
+        made += 1
+    if made:
+        print(f"Devolved worlds kept as pre-FTL people: {made}")
+    return made
+
+
 def attach_primitive_systems(countries, p2s, colony_to_planet=None):
     for c in countries:
         if c["type"] != "primitive":
@@ -3126,7 +3196,10 @@ ADV_GRANT
         age = prim.get("pre_ftl_age")
         if not age:
             age = "industrial_age" if "industrial" in gfx else "iron_age"
-        traits = [t for t in (sp.get("traits") or []) if not trait_keys or t in trait_keys][:8]
+        raw_traits = prim.get("trait_override")
+        if raw_traits is None:
+            raw_traits = sp.get("traits") or []
+        traits = [t for t in raw_traits if not trait_keys or t in trait_keys][:8]
         trait_lines = "\n".join(f"\t\t\t\ttrait = {t}" for t in traits) or "\t\t\t\ttrait = trait_adaptive"
         origin = prim.get("origin") or "origin_default_pre_ftl"
         if (
@@ -3466,6 +3539,7 @@ def _merge_starbase_systems(countries, owned, types):
 def build_empire_plan(save_path, galaxy_data, stars, planets, argv_start=None):
     countries, species, had_crisis, _data, colony_to_planet = load_empire_save_data(save_path)
     p2s = planet_to_system_map(stars)
+    inject_devolved_primitives(_data, countries, species, p2s, colony_to_planet)
     attach_primitive_systems(countries, p2s, colony_to_planet)
     attach_snapshot(_data, countries, colony_to_planet, p2s)
     attach_colony_names(countries, names_from_galaxy(galaxy_data), colony_to_planet)

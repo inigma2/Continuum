@@ -4,7 +4,7 @@ A Stellaris galaxy converter — one galaxy to rule them all.
 
 Turn a finished (or mid-game) save into a playable **static galaxy** for a new game. The Python parser reads your `.sav` and writes the imported galaxy into the Continuum mod folder.
 
-- **Current:** 0.9.0 for Stellaris **4.6.*** (Corona Borealis) — **Continuum Present**, **Continuum Aged**, and **Continuum Merged**
+- **Current:** 0.9.1 for Stellaris **4.6.*** (Corona Borealis) — **Continuum Present Galaxy**, **Continuum Aged Galaxy**, and **Continuum Merged Galaxies**
 - Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3554276594
 - Roadmap: https://steamcommunity.com/workshop/filedetails/discussion/3554276594/596284386694022138/
 

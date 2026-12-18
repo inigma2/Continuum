@@ -1458,6 +1458,9 @@ def sever_empires(plan, aged_galaxy):
     }
     for i, p in enumerate(prims):
         sp = (plan.get("species") or {}).get(str(p.get("founder_species"))) or {}
+        if p.get("devolved"):
+            prim_ftl.append(i)
+            continue
         if ce.is_hive(p, sp) or ce.is_machine(p, sp):
             prim_ftl.append(i)
             continue

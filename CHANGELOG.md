@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1 — 2026-12-17
+
+A world hit by the devolving beam keeps its people. In Present they are a stone-age civilization of that species. In Aged and Merged they have reached the stars again as their own empire. Wars, live cosmic storms, and federation laws are not planned.
+
 ## 0.9.0 — 2026-12-03
 
 Stellaris **4.6.*** (Corona Borealis). Continuum Present, Continuum Aged, and Continuum Merged.
@@ -17,7 +21,7 @@ Stellaris **4.6.*** (Corona Borealis). Continuum Present, Continuum Aged, and Co
 ### Not in 0.9.0
 - Gigastructural Engineering, an in-game parser, an age slider.
 - Starting on your old home system, devolved pops, Cosmogenesis Fallen Empires.
-- Wars, live Cosmic Storms objects, federation laws beyond `join_alliance`.
+
 
 ## 0.8.6 — 2026-10-06
 
@@ -37,7 +41,7 @@ Stellaris **4.5.*** (Cygnus). Continuum Present and Continuum Aged.
 - History sidecar / battle / neutron / crisis husks (0.8.7 Ledger).
 - Aged Fallen-as-precursor graves (0.8.8 Sleepers).
 - Merged stars, age slider, in-game parser.
-- Wars, live Cosmic Storms objects, federation laws (membership `join_alliance` only).
+
 - Nomad arkship restore (you may found a nomad in the empire creator).
 
 ## 0.8.5 — 2026-09-26
@@ -74,5 +78,5 @@ Stellaris **4.5.*** (Cygnus). Continuum Present and Continuum Aged.
 ### Not in 0.8.5
 - Graves / archaeology (0.8.6).
 - Merged stars, age slider, in-game parser.
-- Wars, live Cosmic Storms objects, federation laws (membership `join_alliance` only).
+
 - Nomad arkship restore (you may found a nomad in the empire creator).
