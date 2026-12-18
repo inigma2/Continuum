@@ -20,6 +20,11 @@ HABITABLE_FRACTION = 0.30
 MAP_RADIUS = 445.0
 # Huge is 1000 stars. A merge chain has to stay at or under that.
 MAX_STARS = 1000
+# A crisis that black-holes the map still leaves a scatter of those stars.
+KEEP_BLACK_HOLES = 16
+KEEP_WRECKS = 8
+# The new galaxy stays large enough to see even when the old side is crowded.
+MIN_INTRUDER = 250
 
 _OWNER_PREFIXES = (
     "continuum_emp_",
@@ -216,52 +221,107 @@ def _has_any_planet(sys):
     return False
 
 
-def _drop_rank(sys):
-    """Lower rank is dropped first. Living worlds go last."""
-    if not _has_any_planet(sys):
-        return 0
-    if _is_black_hole(sys):
-        return 1
-    if not _has_living_world(sys):
-        return 2
-    return 3
-
-
-def prune_for_pair(galaxy, max_stars=MAX_STARS):
-    """Drop systems so a second copy still fits in a Huge galaxy.
-
-    Empty wrecks go first, then black holes, then lifeless systems farthest
-    from the center. Sealed clusters stay. The number kept on the old side is
-    at most half of the star budget, so the copy can match it.
-    """
-    sealed = [s for s in galaxy if continuum_aged._is_sealed_system(s)]
-    rest = [s for s in galaxy if not continuum_aged._is_sealed_system(s)]
-    room = max(0, (max_stars - len(sealed)) // 2)
-    cx, cy, _r = _centroid(rest or galaxy)
-    ranked = sorted(
-        rest,
-        key=lambda s: (
-            _drop_rank(s),
-            -math.hypot(float(s.get("x") or 0) - cx, float(s.get("y") or 0) - cy),
-        ),
+def _spread(systems, limit, cx, cy):
+    """Keep `limit` systems spaced around the disk. Fewer than `limit` keeps all."""
+    if limit <= 0 or not systems:
+        return []
+    if len(systems) <= limit:
+        return list(systems)
+    ordered = sorted(
+        systems,
+        key=lambda s: math.atan2(float(s.get("y") or 0) - cy, float(s.get("x") or 0) - cx),
     )
-    keep = ranked[-room:] if room else []
-    drop = ranked[: len(ranked) - len(keep)]
-    drop_ids = {str(s.get("id")) for s in drop}
-    if not drop_ids:
-        return 0
-    galaxy[:] = [s for s in galaxy if str(s.get("id")) not in drop_ids]
-    for s in galaxy:
-        s["hyperlanes"] = [h for h in (s.get("hyperlanes") or []) if str(h) not in drop_ids]
+    step = len(ordered) / limit
+    return [ordered[int(i * step)] for i in range(limit)]
+
+
+def prune_for_pair(
+    galaxy,
+    max_stars=MAX_STARS,
+    keep_black_holes=KEEP_BLACK_HOLES,
+    keep_wrecks=KEEP_WRECKS,
+    min_intruder=MIN_INTRUDER,
+):
+    """Leave a scatter of black holes and wrecks, and room for a second galaxy.
+
+    Excess black holes and empty systems are the first cut. A fixed handful,
+    spread around the disk, stay so a crisis is still visible. Sealed clusters
+    stay. If the old side would crowd out the new galaxy, lifeless rim systems
+    go next.
+    """
+    cx, cy, _r = _centroid(galaxy)
+    rest = [s for s in galaxy if not continuum_aged._is_sealed_system(s)]
+    holes = [s for s in rest if _is_black_hole(s)]
+    wrecks = [s for s in rest if not _is_black_hole(s) and not _has_any_planet(s)]
+    protected = {str(s.get("id")) for s in _spread(holes, keep_black_holes, cx, cy)}
+    protected.update(str(s.get("id")) for s in _spread(wrecks, keep_wrecks, cx, cy))
+    drop_ids = {
+        str(s.get("id"))
+        for s in holes + wrecks
+        if str(s.get("id")) not in protected
+    }
+
+    def apply_drop():
+        if not drop_ids:
+            return
+        galaxy[:] = [s for s in galaxy if str(s.get("id")) not in drop_ids]
+        for s in galaxy:
+            s["hyperlanes"] = [h for h in (s.get("hyperlanes") or []) if str(h) not in drop_ids]
+
+    apply_drop()
+    ceiling = max_stars - min_intruder
+    if len(galaxy) > ceiling:
+        extras = [
+            s for s in galaxy
+            if not continuum_aged._is_sealed_system(s) and str(s.get("id")) not in protected
+        ]
+        extras.sort(
+            key=lambda s: (
+                0 if not _has_living_world(s) else 1,
+                -math.hypot(float(s.get("x") or 0) - cx, float(s.get("y") or 0) - cy),
+            )
+        )
+        for s in extras:
+            if len(galaxy) - len(drop_ids) <= ceiling:
+                break
+            drop_ids.add(str(s.get("id")))
+        apply_drop()
     return len(drop_ids)
 
 
-def _add_passing(galaxy, rng):
+def _even_sample(systems, limit, cx, cy):
+    if limit >= len(systems):
+        return list(systems)
+    if limit <= 0 or not systems:
+        return []
+    ordered = sorted(
+        systems,
+        key=lambda s: math.atan2(float(s.get("y") or 0) - cy, float(s.get("x") or 0) - cx),
+    )
+    step = len(ordered) / limit
+    picked = []
+    seen = set()
+    for i in range(limit):
+        src = ordered[min(int(i * step), len(ordered) - 1)]
+        sid = str(src.get("id"))
+        if sid in seen:
+            continue
+        seen.add(sid)
+        picked.append(src)
+    return picked
+
+
+def _add_passing(galaxy, rng, shape_sources=None, limit=None):
     """A second copy of the real galaxy, rotated and slid most of the way on top."""
     old_living = sum(1 for s in galaxy if _has_living_world(s))
-    sources = [s for s in galaxy if not continuum_aged._is_sealed_system(s)]
+    sources = list(shape_sources) if shape_sources else [
+        s for s in galaxy if not continuum_aged._is_sealed_system(s)
+    ]
     if not sources:
         sources = list(galaxy)
+    if limit is not None and len(sources) > limit:
+        cx0, cy0, _r0 = _centroid(sources)
+        sources = _even_sample(sources, limit, cx0, cy0)
     cx, cy, rmax = _centroid(sources)
     ang = math.radians(MERGE_ROTATION_DEG)
     ca, sa = math.cos(ang), math.sin(ang)
@@ -402,6 +462,7 @@ def build(aged_galaxy, aged_nebulas=None):
         galaxy, orig, cx, cy, rmax
     )
     continuum_aged.apply_adj(galaxy, adj)
+    shape = [s for s in galaxy if not continuum_aged._is_sealed_system(s)]
     dropped = prune_for_pair(galaxy)
     seed = MERGED_YEARS + len(galaxy)
     for s in galaxy:
@@ -410,7 +471,8 @@ def build(aged_galaxy, aged_nebulas=None):
         except (TypeError, ValueError):
             seed += 1
     rng = random.Random(seed % (2**32))
-    made, hab_ids, old_living = _add_passing(galaxy, rng)
+    room = max(0, MAX_STARS - len(galaxy))
+    made, hab_ids, old_living = _add_passing(galaxy, rng, shape_sources=shape, limit=room)
     links, stitches = _link_passing(galaxy, made)
     fit_inside_radius(galaxy, nebulas, MAP_RADIUS)
     return galaxy, nebulas, {
