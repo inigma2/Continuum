@@ -182,6 +182,33 @@ def is_habitable_class(planet_class):
     return pc.startswith("pc_")
 
 
+def is_habitat_home_class(planet_class):
+    """A habitat or ring section can be a start world when nothing else can."""
+    pc = (planet_class or "").strip('"')
+    return pc in ("pc_habitat", "pc_ringworld_habitable") or "ringworld_habitable" in pc
+
+
+def is_start_home_class(planet_class):
+    return is_habitable_class(planet_class) or is_habitat_home_class(planet_class)
+
+
+def iter_system_bodies(system):
+    root = (system or {}).get("hierarchy_root") or {}
+    queue = list(root.get("children") or [])
+    while queue:
+        body = queue.pop()
+        yield body
+        queue.extend(body.get("children") or [])
+
+
+def system_has_regular_home(system):
+    return any(is_habitable_class(body.get("planet_class")) for body in iter_system_bodies(system))
+
+
+def system_has_start_home(system):
+    return any(is_start_home_class(body.get("planet_class")) for body in iter_system_bodies(system))
+
+
 def _brace_section(data, key):
     needle = f"\n{key}=\n{{"
     i = data.find(needle)

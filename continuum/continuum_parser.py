@@ -862,10 +862,12 @@ def write_map_file(systems_list, nebulas_list, wormhole_pairs, output_path, loc_
                 flag_string = f' effect = {{ {inner} }}'
 
             weight = ""
-            if spawn_weights and str(sys_id) in spawn_weights:
-                weight = continuum_empires.format_spawn_weight(spawn_weights[str(sys_id)])
-            elif spawn_ids and str(sys_id) in spawn_ids:
-                weight = " spawn_weight = { base = 1 }"
+            # A spawn system with no start world makes the galaxy generator warn and skip the home.
+            if continuum_empires.system_has_start_home(system):
+                if spawn_weights and str(sys_id) in spawn_weights:
+                    weight = continuum_empires.format_spawn_weight(spawn_weights[str(sys_id)])
+                elif spawn_ids and str(sys_id) in spawn_ids:
+                    weight = " spawn_weight = { base = 1 }"
 
             f.write(f'\tsystem = {{ id = "{sys_id}" name = "{sys_name}" position = {{ x = {sys_x} y = {sys_y} }} initializer = {initializer_name}{flag_string}{weight} }}\n')
 
@@ -1024,21 +1026,22 @@ def write_initializer_file(systems_list, parsed_megastructures, start_system_id,
 
             f.write(f"{initializer_name} = {{\n")
             f.write(f'\tname = "{sys_name}"\n\tclass = "{star_class}"\n')
-            has_home = False
-            root = system.get("hierarchy_root") or {}
-            for body in root.get("children") or []:
-                if continuum_empires.is_habitable_class(body.get("planet_class")):
-                    has_home = True
-                    break
-                for moon in body.get("children") or []:
-                    if continuum_empires.is_habitable_class(moon.get("planet_class")):
-                        has_home = True
-                        break
-                if has_home:
-                    break
-            is_empire_start = has_home and (
-                (str(sys_id) == str(start_system_id)) or (spawn_ids and str(sys_id) in spawn_ids)
+            wants_start = (str(sys_id) == str(start_system_id)) or (
+                spawn_ids and str(sys_id) in spawn_ids
             )
+            has_regular = continuum_empires.system_has_regular_home(system)
+            is_empire_start = bool(wants_start) and continuum_empires.system_has_start_home(system)
+
+            def _write_home_planet(body, indent):
+                nonlocal home_planet_written
+                if not is_empire_start or home_planet_written:
+                    return
+                pc = body.get("planet_class")
+                if continuum_empires.is_habitable_class(pc) or (
+                    not has_regular and continuum_empires.is_habitat_home_class(pc)
+                ):
+                    f.write(f"{indent}home_planet = yes\n")
+                    home_planet_written = True
             home_planet_written = False
             f.write('\tusage = empire_init\n\n' if is_empire_start else '\tusage = misc_system_init\n\n')
             
@@ -1093,9 +1096,7 @@ def write_initializer_file(systems_list, parsed_megastructures, start_system_id,
                 else:
                     f.write(f'\t\torbit_distance = {rel_dist_l1:.2f}\n\t\torbit_angle = {round(rel_angle_l1)}\n')
 
-                if is_empire_start and not home_planet_written and continuum_empires.is_habitable_class(body_l1.get("planet_class")):
-                     f.write('\t\thome_planet = yes\n')
-                     home_planet_written = True
+                _write_home_planet(body_l1, '\t\t')
                 
                 write_body_init_effects(body_l1, '\t\t')
                 
@@ -1122,9 +1123,7 @@ def write_initializer_file(systems_list, parsed_megastructures, start_system_id,
                         is_first_l2_body = False
                     else:
                         f.write(f'\t\t\torbit_distance = {min(float(rel_dist_l2), 25.0):.2f}\n\t\t\torbit_angle = {round(rel_angle_l2)}\n')
-                    if is_empire_start and not home_planet_written and continuum_empires.is_habitable_class(body_l2.get("planet_class")):
-                        f.write('\t\t\thome_planet = yes\n')
-                        home_planet_written = True
+                    _write_home_planet(body_l2, '\t\t\t')
                     
                     write_body_init_effects(body_l2, '\t\t\t')
 
@@ -1151,6 +1150,7 @@ def write_initializer_file(systems_list, parsed_megastructures, start_system_id,
                         else:
                             f.write(f'\t\t\t\torbit_distance = {rel_dist_l3:.2f}\n\t\t\t\torbit_angle = {round(rel_angle_l3)}\n')
 
+                        _write_home_planet(body_l3, '\t\t\t\t')
                         write_body_init_effects(body_l3, '\t\t\t\t')
                         f.write(f'\t\t\t}}\n')
                         last_orbit_l3, last_angle_l3 = orbit_params_l3['distance'], orbit_params_l3['angle']
