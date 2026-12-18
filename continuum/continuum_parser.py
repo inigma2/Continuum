@@ -20,7 +20,7 @@ if sys.platform == "win32":
 
 # --- CONFIGURATION ---
 SUPPORTED_STELLARIS_VERSION = "4.6"
-MOD_VERSION = "0.9.1"
+MOD_VERSION = "1.0.0"
 VANILLA_GALAXY_SHAPES = (
     "elliptical",
     "spiral_2",

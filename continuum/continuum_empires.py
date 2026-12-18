@@ -59,12 +59,46 @@ FALLEN_DESIGNS = {
     ),
 }
 
-FALLEN_BY_ETHIC = {
-    "ethic_fanatic_materialist": "1",
-    "ethic_fanatic_spiritualist": "2",
-    "ethic_fanatic_xenophile": "3",
-    "ethic_fanatic_xenophobe": "4",
+# Vanilla Fallen sets: 1 materialist, 2 spiritualist, 3 xenophile, 4 xenophobe.
+_FE_ETHIC_ORDER = (
+    ("materialist", "1"),
+    ("spiritualist", "2"),
+    ("xenophile", "3"),
+    ("xenophobe", "4"),
+    ("militarist", "4"),
+    ("pacifist", "3"),
+    ("authoritarian", "4"),
+    ("egalitarian", "3"),
+)
+FE_FANATIC = {
+    "1": "ethic_fanatic_materialist",
+    "2": "ethic_fanatic_spiritualist",
+    "3": "ethic_fanatic_xenophile",
+    "4": "ethic_fanatic_xenophobe",
 }
+
+
+def fallen_set_for(ethics):
+    """Pick a vanilla Fallen ship set. Fanatic and absolute ethics win over plain ones."""
+    eths = [str(e) for e in (ethics or [])]
+    for token, num in _FE_ETHIC_ORDER:
+        for ethic in eths:
+            if token in ethic and ("fanatic" in ethic or "absolute" in ethic):
+                return num
+    for token, num in _FE_ETHIC_ORDER:
+        for ethic in eths:
+            if token in ethic:
+                return num
+    return "1"
+
+
+def fallen_gfx(gfx, fe_n):
+    """Fallen designs only exist on the fallen_empire ship sets."""
+    if str(gfx or "").startswith("fallen_empire_"):
+        return gfx
+    if fe_n == "machine":
+        return "fallen_empire_05"
+    return f"fallen_empire_0{fe_n}"
 # military_station_small_fallen_empire global designs (common/global_ship_designs/fallen_empire_ship_designs.txt)
 FE_PLATFORM_DESIGNS = {
     "1": "NAME_Cloaker",
@@ -391,6 +425,8 @@ def parse_countries(data):
         if not typ:
             continue
         t = typ.group(1)
+        if t == "awakened_fallen_empire":
+            t = "fallen_empire"
         if t not in keep:
             continue
         ss = re.search(r"starting_system=(\d+)", body)
@@ -2283,7 +2319,7 @@ def _fe_key(emp):
     if auth == "auth_machine_intelligence" or any("machine" in (c or "") for c in civics):
         return "machine"
     ethics = [e for e in (emp.get("ethics") or []) if str(e).startswith("ethic_")]
-    return emp.get("fallen_n") or FALLEN_BY_ETHIC.get(ethics[0] if ethics else "", "1")
+    return emp.get("fallen_n") or fallen_set_for(ethics)
 
 
 def _fe_defense_block(emp, cap_flag, owner):
@@ -2292,7 +2328,7 @@ def _fe_defense_block(emp, cap_flag, owner):
     n = mix.get("military_station_small_fallen_empire") or 8
     n = max(1, int(n))
     design = FE_PLATFORM_DESIGNS.get(_fe_key(emp)) or FE_PLATFORM_DESIGNS["1"]
-    gfx = emp.get("graphical_culture") or "fallen_empire_01"
+    gfx = fallen_gfx(emp.get("graphical_culture"), _fe_key(emp))
     return f"""			if = {{
 				limit = {{ exists = event_target:{owner} }}
 				random_system = {{
@@ -2317,7 +2353,7 @@ def _fe_defense_block(emp, cap_flag, owner):
 def _fe_defense_platforms(emp, prefix, idx, owner):
     """Per-system FE defense platforms from Pre system_fleets. Fallback: capital mix."""
     design = FE_PLATFORM_DESIGNS.get(_fe_key(emp)) or FE_PLATFORM_DESIGNS["1"]
-    gfx = emp.get("graphical_culture") or "fallen_empire_01"
+    gfx = fallen_gfx(emp.get("graphical_culture"), _fe_key(emp))
     parts = []
     for sid, mix in (emp.get("system_fleets") or {}).items():
         n = int(mix.get("military_station_small_fallen_empire") or 0)
@@ -2741,11 +2777,7 @@ ADV_GRANT
             palace = "building_fe_dome"
         else:
             ethics_l = [e for e in (emp.get("ethics") or []) if str(e).startswith("ethic_")]
-            fe_n = "1"
-            for e in ethics_l:
-                if e in FALLEN_BY_ETHIC:
-                    fe_n = FALLEN_BY_ETHIC[e]
-                    break
+            fe_n = fallen_set_for(ethics_l)
             fan = {
                 "1": "ethic_fanatic_materialist",
                 "2": "ethic_fanatic_spiritualist",
@@ -2758,7 +2790,7 @@ ADV_GRANT
                 [fan],
                 "origin_fallen_empire",
             )
-            gfx = f"fallen_empire_0{fe_n}"
+            gfx = fallen_gfx(emp.get("graphical_culture"), fe_n)
             palace = "building_ancient_palace"
         agefe_palaces.append((aidx, palace))
         designs = FALLEN_DESIGNS.get(fe_n) or FALLEN_DESIGNS["1"]
@@ -3028,10 +3060,32 @@ ADV_GRANT
         ethics = [e for e in (emp.get("ethics") or []) if e.startswith("ethic_")]
         if ethic_keys:
             ethics = [e for e in ethics if e in ethic_keys]
-        if not ethics:
-            ethics = ["ethic_fanatic_materialist"]
-        fe_n = emp.get("fallen_n") or FALLEN_BY_ETHIC.get(ethics[0], "1")
-        gfx = emp.get("graphical_culture") or f"fallen_empire_0{fe_n}"
+        fe_n = emp.get("fallen_n") or fallen_set_for(ethics)
+        if fe_n not in FE_FANATIC and fe_n != "machine":
+            fe_n = "1"
+        if is_machine(emp, sp):
+            fe_auth, fe_civics, ethics, fe_origin, fe_n = (
+                "auth_machine_intelligence",
+                "civic = civic_machine_remnants civic = civic_custodian_directives",
+                ["ethic_gestalt_consciousness"],
+                "origin_fallen_empire",
+                "machine",
+            )
+        elif is_hive(emp, sp):
+            fe_auth, fe_civics, ethics, fe_origin, fe_n = (
+                "auth_hive_mind",
+                "civic = civic_antediluvian_mind civic = civic_sluggish_drones",
+                ["ethic_gestalt_consciousness"],
+                "origin_fallen_empire_hive",
+                "4",
+            )
+        else:
+            fe_auth = "auth_imperial"
+            fe_civics = "civic = civic_lethargic_leadership civic = civic_empire_in_decline"
+            fe_origin = "origin_fallen_empire"
+            ethics = [FE_FANATIC.get(fe_n, "ethic_fanatic_materialist")]
+        gfx = fallen_gfx(emp.get("graphical_culture"), fe_n)
+        emp["graphical_culture"] = gfx
         designs = FALLEN_DESIGNS.get(fe_n) or FALLEN_DESIGNS["1"]
         size_map = dict(FE_SHIP_DESIGNS.get(fe_n) or FE_SHIP_DESIGNS["1"])
         plat = FE_PLATFORM_DESIGNS.get(fe_n)
@@ -3072,9 +3126,9 @@ ADV_GRANT
 			create_country = {{
 				name = {fe_loc}
 				type = fallen_empire
-				authority = auth_imperial
-				civics = {{ civic = civic_lethargic_leadership civic = civic_empire_in_decline }}
-				origin = origin_fallen_empire
+				authority = {fe_auth}
+				civics = {{ {fe_civics} }}
+				origin = {fe_origin}
 				species = last_created_species
 				ethos = {{ {' '.join(f'ethic = {e}' for e in ethics[:3])} }}
 				flag = {{

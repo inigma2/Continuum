@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 — 2026-12-17
+
+Stellaris **4.6.*** (Corona Borealis). Continuum Present Galaxy, Continuum Aged Galaxy, and Continuum Merged Galaxies.
+
+A Cosmogenesis Fallen Empire, and an awakened one, is restored as a Fallen Empire. Its ships use a vanilla Fallen set chosen from its ethics, including absolute ethics. Its ship graphics are a `fallen_empire_` set, so a player ship set does not blank the fleets.
+
+Wars, live cosmic storms, and federation laws are not part of this release.
+
 ## 0.9.1 — 2026-12-17
 
 A world hit by the devolving beam keeps its people. In Present they are a stone-age civilization of that species. In Aged and Merged they have reached the stars again as their own empire. Wars, live cosmic storms, and federation laws are not planned.
