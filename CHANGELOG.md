@@ -6,7 +6,7 @@ Stellaris **4.6.*** (Corona Borealis). Continuum Present, Continuum Aged, and Co
 
 ### Continuum Merged
 - A third galaxy size, about a million years on. The old map gets a stronger clockwise shear. Orbits advance.
-- A second galaxy of the same size collides with the old one. Same radius, centers 1.35 radii apart, so the disks overlap and both cores stay visible. About three in ten of the new stars have a colony world, and you start on one of those. Old countries stay where a world is still livable.
+- A second galaxy of the same size collides with the old one. It is a two-arm spiral with the same outer radius, centered 1.35 radii away, so the arms overlap and both cores stay visible. Hyperlanes stay as sparse as the old galaxy. About three in ten of the new stars have a colony world, and you start on one of those. Old countries stay where a world is still livable.
 - A black hole, or a system with nothing left to live on, keeps its graves and loses the country. Old wormhole pairs are not copied. Three short hyperlanes, or two if the rim is crowded, join the new disk to the old map.
 - Common Ground and Hegemon become Prosperous Unification before vanilla tries to spawn partner empires on the static map.
 - A habitat or ring section is a legal home planet when the spawn system has no ordinary world. Spawn systems with no start world are not offered.

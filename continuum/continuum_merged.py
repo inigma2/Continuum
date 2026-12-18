@@ -187,26 +187,48 @@ def _star_name(i, used):
     return name
 
 
-def _disk_points(n_systems, radius):
-    """Uniform disk. Radius matches the old galaxy."""
+def _spiral_points(n_systems, radius, rng):
+    """Two arms and a small core. Same outer radius as the old galaxy, not a filled disk."""
+    arms = 2
     golden = math.pi * (3.0 - math.sqrt(5.0))
+    core_n = max(6, n_systems // 7)
     pts = []
-    for i in range(n_systems):
-        rad = radius * math.sqrt((i + 0.5) / n_systems)
+    for i in range(min(core_n, n_systems)):
+        rad = radius * 0.16 * math.sqrt((i + 0.5) / core_n)
         ang = i * golden
         pts.append((rad * math.cos(ang), rad * math.sin(ang)))
+    rest = n_systems - len(pts)
+    per = rest // arms
+    extra = rest - per * arms
+    for arm in range(arms):
+        count = per + (1 if arm < extra else 0)
+        phase = arm * math.pi
+        for j in range(count):
+            t = (j + 0.5) / max(count, 1)
+            rad = radius * (0.15 + 0.85 * t)
+            ang = phase + t * 3.0 * math.pi
+            lane = (j % 3) - 1
+            width = radius * 0.05 * lane
+            jitter = (rng.random() - 0.5) * radius * 0.025
+            ca, sa = math.cos(ang), math.sin(ang)
+            pts.append(((rad + jitter) * ca - width * sa, (rad + jitter) * sa + width * ca))
     return pts
 
 
-def _clear_of_old(gx, gy, old, min_dist):
+def _nudge_off_old(gx, gy, old):
+    """One small shove if a new star sits on top of an old one. Do not sweep the disk aside."""
+    best = None
     for s in old:
         dx = gx - float(s.get("x") or 0)
         dy = gy - float(s.get("y") or 0)
-        dist = math.hypot(dx, dy) or 0.01
-        if dist < min_dist:
-            gx = float(s.get("x") or 0) + dx / dist * min_dist
-            gy = float(s.get("y") or 0) + dy / dist * min_dist
-    return gx, gy
+        dist = math.hypot(dx, dy)
+        if best is None or dist < best[0]:
+            best = (dist, dx, dy, float(s.get("x") or 0), float(s.get("y") or 0))
+    if not best or best[0] >= 8.0:
+        return gx, gy
+    dist, dx, dy, sx, sy = best
+    dist = dist or 0.01
+    return sx + dx / dist * 8.0, sy + dy / dist * 8.0
 
 
 def _add_passing(galaxy, rng):
@@ -224,8 +246,7 @@ def _add_passing(galaxy, rng):
     used_names = set()
     # Scatter the colony worlds through the disk instead of packing them in the core.
     hab_slots = set(rng.sample(range(n_systems), n_hab))
-    points = _disk_points(n_systems, disk_r)
-    spacing = disk_r * math.sqrt(math.pi / n_systems)
+    points = _spiral_points(n_systems, disk_r, rng)
     for i, (lx, ly) in enumerate(points):
         name = _star_name(i, used_names)
         star = _STAR_CLASSES[i % len(_STAR_CLASSES)]
@@ -238,7 +259,7 @@ def _add_passing(galaxy, rng):
             planets = [(f"{name} I", pclass, 12, 70.0, -20.0)]
             if i % 2 == 0:
                 planets.append((f"{name} II", "pc_gas_giant", 22, 140.0, 40.0))
-        gx, gy = _clear_of_old(ox + lx, oy + ly, old, min_dist=max(12.0, spacing * 0.45))
+        gx, gy = _nudge_off_old(ox + lx, oy + ly, old)
         sys = _make_system(sid, name, gx, gy, star, planets)
         galaxy.append(sys)
         made.append(sys)
@@ -275,16 +296,28 @@ def _link_passing(galaxy, made):
     ys = [pos[sid][1] for sid in new_ids]
     ncx = sum(xs) / len(xs)
     ncy = sum(ys) / len(ys)
-    disk_r = max(math.hypot(pos[sid][0] - ncx, pos[sid][1] - ncy) for sid in new_ids) or 1.0
-    spacing = disk_r * math.sqrt(math.pi / len(new_ids))
-    max_new = spacing * 2.8
-    max_bridge = spacing * 3.2
+    nearest = []
+    for sid in new_ids:
+        px, py = pos[sid]
+        best = None
+        for oid in new_ids:
+            if oid == sid:
+                continue
+            dist = math.hypot(px - pos[oid][0], py - pos[oid][1])
+            if best is None or dist < best:
+                best = dist
+        if best:
+            nearest.append(best)
+    nearest.sort()
+    spacing = nearest[len(nearest) // 2] if nearest else 30.0
+    max_new = spacing * 1.85
+    max_bridge = spacing * 2.4
 
     for sid in new_ids:
-        nearest = continuum_aged._k_nearest(sid, new_ids, pos, k=5)
+        near = continuum_aged._k_nearest(sid, new_ids, pos, k=4)
         linked = 0
-        for oid in nearest:
-            if linked >= 3:
+        for oid in near:
+            if linked >= 2:
                 break
             if math.hypot(pos[sid][0] - pos[oid][0], pos[sid][1] - pos[oid][1]) > max_new:
                 continue
