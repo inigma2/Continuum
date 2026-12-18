@@ -16,6 +16,8 @@ MERGED_YEARS = 1000000
 MERGE_SEPARATION = 0.70
 MERGE_ROTATION_DEG = 55.0
 HABITABLE_FRACTION = 0.30
+# Stellaris clamps anything past ~460. Stay inside that circle.
+MAP_RADIUS = 445.0
 
 _OWNER_PREFIXES = (
     "continuum_emp_",
@@ -348,6 +350,7 @@ def build(aged_galaxy, aged_nebulas=None):
     rng = random.Random(seed % (2**32))
     made, hab_ids, old_living = _add_passing(galaxy, rng)
     links, stitches = _link_passing(galaxy, made)
+    fit_inside_radius(galaxy, nebulas, MAP_RADIUS)
     return galaxy, nebulas, {
         "old": len(aged_galaxy),
         "added": len(made),
@@ -359,6 +362,30 @@ def build(aged_galaxy, aged_nebulas=None):
         "lanes_kept": counts.get("kept"),
         "lanes_added": counts.get("added"),
     }
+
+
+def fit_inside_radius(galaxy, nebulas, radius):
+    """Recenter the merged pair on the origin and scale it inside the map circle."""
+    if not galaxy:
+        return
+    cx = sum(float(s.get("x") or 0) for s in galaxy) / len(galaxy)
+    cy = sum(float(s.get("y") or 0) for s in galaxy) / len(galaxy)
+    far = 0.0
+    for s in galaxy:
+        far = max(far, math.hypot(float(s.get("x") or 0) - cx, float(s.get("y") or 0) - cy))
+    if far <= 0:
+        return
+    scale = radius / far
+    for s in galaxy:
+        s["x"] = round((float(s.get("x") or 0) - cx) * scale, 3)
+        s["y"] = round((float(s.get("y") or 0) - cy) * scale, 3)
+    for nebula in nebulas or []:
+        nebula["x"] = round((float(nebula.get("x") or 0) - cx) * scale, 3)
+        nebula["y"] = round((float(nebula.get("y") or 0) - cy) * scale, 3)
+        try:
+            nebula["radius"] = round(float(nebula.get("radius") or 0) * scale, 3)
+        except (TypeError, ValueError):
+            pass
 
 
 def _owner_flag(flag):

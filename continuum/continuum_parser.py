@@ -808,7 +808,7 @@ def _loc_value(value):
 def write_localisation_file(output_path, extra_keys=None):
     # Stellaris YAML requires a UTF-8 BOM and a leading space on each key.
     with open(output_path, 'w', encoding='utf-8-sig') as f:
-        f.write('l_english:\n continuum:0 "Continuum Present"\n continuum_aged:0 "Continuum Aged"\n continuum_merged:0 "Continuum Merged"\n')
+        f.write('l_english:\n continuum:0 "Continuum Present Galaxy"\n continuum_aged:0 "Continuum Aged Galaxy"\n continuum_merged:0 "Continuum Merged Galaxies"\n')
         for key, value in (extra_keys or {}).items():
             f.write(f' {_loc_value(key)}:0 "{_loc_value(value)}"\n')
 
@@ -843,7 +843,10 @@ def write_map_file(systems_list, nebulas_list, wormhole_pairs, output_path, loc_
         f.write('\tnum_gateways = { min = 0 max = 0 }\n')
         f.write('\tnum_gateways_default = 0\n')
         f.write('\trandom_hyperlanes = no\n')
-        f.write('\tcore_radius = 0\n\n')
+        f.write('\tcore_radius = 0\n')
+        if scenario_name == "continuum_merged":
+            f.write('\tradius = 450\n')
+        f.write('\n')
         for shape in VANILLA_GALAXY_SHAPES:
             f.write(f'\tsupports_shape = {shape}\n')
         f.write('\n\t# --- System Definitions ---\n')
@@ -2765,7 +2768,7 @@ def main():
                     if os.path.getsize(os.path.join(path_dir, file)) > 0:
                         print(f"- {os.path.relpath(os.path.join(path_dir, file), script_dir)}")
 
-        print("\nTo load your imported game, select 'Continuum Present', 'Continuum Aged', or 'Continuum Merged' as Galaxy Size.")
+        print("\nTo load your imported game, select 'Continuum Present Galaxy', 'Continuum Aged Galaxy', or 'Continuum Merged Galaxies' as Galaxy Size.")
         log("Parser finished successfully.")
     else:
         log("FATAL: Could not parse critical galaxy data.")
