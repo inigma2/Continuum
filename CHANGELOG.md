@@ -1,5 +1,18 @@
 # Changelog
 
+## Planned: 1.1
+
+Same rule as 1.0: a scar appears only when the save proves that crisis. A site is not invented.
+
+- Gigastructural Engineering. Vanilla objects only until this. Gigastructures come after 1.0.
+- The Reckoning (Shadows of the Shroud). Endgame crisis country `the_reckoning`. No scar today, and it does not count as "had a crisis."
+- The Voidworm crisis (Grand Archive). Mid-game crisis country `voidworms_crisis`. No scar today.
+- The Formless (Astral Planes). The country is noticed, so the intro can say a crisis happened. There is no site to find.
+- The Aberrant and the Vehement. The check looks for `extradimensional` only, so `extradimensional_2` and `extradimensional_3` can be missed when the original Unbidden country is gone.
+- An awakened Synthetic Queen. The check looks for `synth_queen` only, so `awakened_synth_queen` can be missed.
+
+Not in 1.1: wars, live cosmic storms, federation laws, an age slider, a parser window, starting on your old home system, and a stargate to a foreign galaxy.
+
 ## 1.0.0 — 2026-12-17
 
 Stellaris **4.6.*** (Corona Borealis). Continuum Present Galaxy, Continuum Aged Galaxy, and Continuum Merged Galaxies.
