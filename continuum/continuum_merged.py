@@ -335,6 +335,12 @@ def _link_passing(galaxy, made):
             if try_link(sid, oid):
                 break
     _planarize_new(adj, pos, new_set)
+    for sid in new_ids:
+        if adj[sid]:
+            continue
+        near = continuum_aged._k_nearest(sid, new_ids, pos, k=1)
+        if near:
+            try_link(sid, near[0], allow_cross=True)
     stitches = sum(1 for sid in new_ids if any(oid not in new_set for oid in adj[sid]))
     if stitches < 2 and old_ids:
         ranked = sorted(
