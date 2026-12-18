@@ -843,10 +843,7 @@ def write_map_file(systems_list, nebulas_list, wormhole_pairs, output_path, loc_
         f.write('\tnum_gateways = { min = 0 max = 0 }\n')
         f.write('\tnum_gateways_default = 0\n')
         f.write('\trandom_hyperlanes = no\n')
-        f.write('\tcore_radius = 0\n')
-        if scenario_name == "continuum_merged":
-            f.write('\tradius = 450\n')
-        f.write('\n')
+        f.write('\tcore_radius = 0\n\n')
         for shape in VANILLA_GALAXY_SHAPES:
             f.write(f'\tsupports_shape = {shape}\n')
         f.write('\n\t# --- System Definitions ---\n')
