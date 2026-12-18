@@ -200,10 +200,9 @@ def _battle_desc(row, aged=False):
         if aged:
             return (
                 "Old charts call this stretch of dark a graveyard. Our scientists cannot name the two navies, "
-                "but the wrecks still lie in two lines, and the metal scans as military hull armor rather than raw asteroid ore. "
-                "Whoever fought here abandoned the dead ships where they fell.\\n\\n"
-                "We have extracted a salvage from the field. The rest of the graveyard remains drifting "
-                "for the next ship that bothers to look."
+                "but the wrecks still lie in two lines, and the metal scans as military hull armor rather than raw asteroid ore.\\n\\n"
+                "We have taken a salvage from the field. The rest of the graveyard remains, drifting, "
+                "for the next ship that comes this way."
             )
         return (
             "Our science ship has finished a survey of the wreck field. The hulks still answer with two "
@@ -814,7 +813,7 @@ ship_event = {
         "continuum_battle_desc_aged": _battle_desc((battles or [None])[0], aged=True),
         "continuum_battle_ok": "Strip the field.",
         "continuum_battle_salvage_title": "The Hull Still Answers",
-        "continuum_battle_salvage_desc": "The wreck's transponder accepted a new owner. One corvette is intact enough to bring home. It will not take a refit, and it does not count against the naval limit.",
+        "continuum_battle_salvage_desc": "One corvette from the wreck is intact enough to bring home. It will not take a refit, and it does not count against the naval limit.",
         "continuum_battle_salvage_ok": "Bring the hull home.",
         "CONTINUUM_BATTLE_SALVAGE": "Salvage the Derelict",
         "CONTINUUM_BATTLE_SALVAGE_DESC": "A dead hull from the battle still holds together. A science ship can bring it in.",

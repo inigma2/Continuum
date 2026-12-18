@@ -401,7 +401,7 @@ def _fleet_block(kind, garrison, ships, flag, fleet_name=None):
 								settings = {{ spawn_debris = no garrison = yes }}
 								effect = {{
 									set_owner = prev
-									create_ship = {{ name = random design = "NAME_Crystal_Nidus" }}
+									create_ship = {{ name = "NAME_Crystal_Nidus" design = "NAME_Crystal_Nidus" }}
 									set_location = PREVPREV
 								}}
 							}}

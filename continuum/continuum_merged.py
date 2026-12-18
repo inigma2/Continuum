@@ -167,15 +167,27 @@ def _make_system(sid, name, gx, gy, star_class, planets):
 
 
 def _passing_layout(n_systems, n_hab, rng):
+    """Unit disk. Radius 0.28 to 1, so a later scale keeps the cloud compact."""
     golden = math.pi * (3.0 - math.sqrt(5.0))
     out = []
     for i in range(n_systems):
         frac = (i + 0.5) / max(n_systems, 1)
-        radius = 18.0 + (78.0 * math.sqrt(frac))
+        radius = 0.28 + 0.72 * math.sqrt(frac)
         ang = i * golden
         out.append((radius * math.cos(ang), radius * math.sin(ang), i < n_hab))
     rng.shuffle(out)
     return out
+
+
+def _clear_of_old(gx, gy, old, min_dist):
+    for s in old:
+        dx = gx - float(s.get("x") or 0)
+        dy = gy - float(s.get("y") or 0)
+        dist = math.hypot(dx, dy) or 0.01
+        if dist < min_dist:
+            gx = float(s.get("x") or 0) + dx / dist * min_dist
+            gy = float(s.get("y") or 0) + dy / dist * min_dist
+    return gx, gy
 
 
 def _add_passing(galaxy, rng):
@@ -186,9 +198,11 @@ def _add_passing(galaxy, rng):
         n_systems, n_hab = WEDGE_SYSTEMS, WEDGE_HABITABLE
     n_hab = min(n_hab, n_systems)
     cx, cy, rmax = _centroid(galaxy)
-    ox = cx + rmax * 1.15
+    # A small cloud sitting on the rim, not a line of stars out in the void.
+    disk_r = max(70.0, min(rmax * 0.32, 130.0))
+    ox = cx + rmax * 0.92
     oy = cy
-    scale = max(1.15, rmax / 90.0)
+    old = list(galaxy)
     sid = _next_ids(galaxy)
     made = []
     hab_ids = []
@@ -206,7 +220,8 @@ def _add_passing(galaxy, rng):
             planets = [(f"{name} I", pclass, 12, 70.0, -20.0)]
             if i % 2 == 0:
                 planets.append((f"{name} II", "pc_gas_giant", 22, 140.0, 40.0))
-        sys = _make_system(sid, name, ox + lx * scale, oy + ly * scale, star, planets)
+        gx, gy = _clear_of_old(ox + lx * disk_r, oy + ly * disk_r, old, min_dist=16.0)
+        sys = _make_system(sid, name, gx, gy, star, planets)
         galaxy.append(sys)
         made.append(sys)
         if hab:
@@ -222,7 +237,9 @@ def _link_passing(galaxy, made):
     new_ids = [str(s.get("id")) for s in made]
     added = 0
 
-    def try_link(a, b):
+    new_set = set(new_ids)
+
+    def try_link(a, b, allow_cross=False):
         nonlocal added
         if a == b or a not in by_id or b not in by_id:
             return False
@@ -230,36 +247,49 @@ def _link_passing(galaxy, made):
             return False
         if continuum_aged._is_sealed_system(by_id[a]) or continuum_aged._is_sealed_system(by_id[b]):
             return False
-        if continuum_aged._crosses_any(a, b, adj, pos):
+        if not allow_cross and continuum_aged._crosses_any(a, b, adj, pos):
             return False
         continuum_aged._add_edge(adj, a, b)
         added += 1
         return True
 
     for sid in new_ids:
-        nearest = continuum_aged._k_nearest(sid, new_ids, pos, k=3)
+        nearest = continuum_aged._k_nearest(sid, new_ids, pos, k=4)
         linked = 0
         for oid in nearest:
-            if linked >= 2:
+            if linked >= 3:
                 break
             if try_link(sid, oid):
                 linked += 1
 
-    cx, cy, _r = _centroid([s for s in galaxy if str(s.get("id")) not in set(new_ids)])
-    old_ids = [sid for sid in by_id if sid not in set(new_ids)]
-    ranked_new = sorted(new_ids, key=lambda sid: math.hypot(pos[sid][0] - cx, pos[sid][1] - cy))
-    stitches = 0
-    for sid in ranked_new:
-        if stitches >= 4:
-            break
-        nearest_old = continuum_aged._k_nearest(sid, old_ids, pos, k=6)
-        for oid in nearest_old:
-            if continuum_aged._is_sealed_system(by_id[oid]):
-                continue
-            if try_link(sid, oid):
-                stitches += 1
+    cx, cy, _r = _centroid([s for s in galaxy if str(s.get("id")) not in new_set])
+    old_ids = [sid for sid in by_id if sid not in new_set]
+
+    def stitch_closest(limit, allow_cross):
+        count = 0
+        ranked_new = sorted(new_ids, key=lambda sid: math.hypot(pos[sid][0] - cx, pos[sid][1] - cy))
+        for sid in ranked_new:
+            if count >= limit:
                 break
+            if any(oid not in new_set for oid in adj[sid]):
+                count += 1
+                continue
+            nearest_old = continuum_aged._k_nearest(sid, old_ids, pos, k=6)
+            for oid in nearest_old:
+                if continuum_aged._is_sealed_system(by_id[oid]):
+                    continue
+                if try_link(sid, oid, allow_cross=allow_cross):
+                    count += 1
+                    break
+        return count
+
+    stitches = stitch_closest(3, allow_cross=False)
     continuum_aged.planarize(adj, pos)
+    stitches = sum(
+        1 for sid in new_ids if any(oid not in new_set for oid in adj[sid])
+    )
+    if stitches < 2:
+        stitches = stitch_closest(2, allow_cross=True)
     continuum_aged.apply_adj(galaxy, adj)
     return added, stitches
 
